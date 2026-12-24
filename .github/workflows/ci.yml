@@ -3,6 +3,9 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -45,6 +48,10 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP ('nf-smoke-' + [guid]::NewGuid())
           & artifacts/package/NF-CLI.exe status $root
           if ($LASTEXITCODE -ne 0) { throw 'Falha no executável autocontido' }
+          Copy-Item artifacts/package/Organizador.exe $root
+          $proc = Start-Process -FilePath (Join-Path $root 'Organizador.exe') -ArgumentList '--smoke-test' -WorkingDirectory $root -PassThru
+          if (-not $proc.WaitForExit(60000)) { $proc.Kill(); throw 'Timeout no smoke test da interface' }
+          if ($proc.ExitCode -ne 0) { throw 'Falha na inicialização da interface WPF' }
           Remove-Item $root -Recurse -Force
       - uses: actions/upload-artifact@v4
         with:
