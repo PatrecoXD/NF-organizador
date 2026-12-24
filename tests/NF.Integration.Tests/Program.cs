@@ -139,6 +139,44 @@ try
     File.Move(db,db+".backup");
     try { try {work.Summary();Check(false,"banco ausente detectado");}catch(IOException){Check(true,"banco ausente detectado");} }
     finally { File.Move(db+".backup",db); }
+
+    using(var book=new XLWorkbook(bookPath))
+    {
+        var dec=book.Worksheet("Dezembro");
+        Check(dec.Cell(3,18).FormulaA1=="SUBTOTAL(109,R2:R2)","subtotal mensal filtrável");
+    }
+    var unchanged=File.ReadAllBytes(bookPath);
+    for(var n=0;n<10;n++)
+    {
+        File.WriteAllText(In("repeticao-"+n+".xml"),xml1);
+        var replay=work.Process();
+        Check(replay.Imported==0&&replay.Duplicates==1&&work.Summary().Notes==initialCount+1
+            &&File.ReadAllBytes(bookPath).SequenceEqual(unchanged),"repetição incremental "+(n+1));
+    }
+    var alphaKey="29261212ABC34501DE35550010000012341123456788";
+    Pdf(In("alfa.pdf"),alphaKey,["EMITENTE: Empresa Alfa","CNPJ DO EMITENTE: 12.ABC.345/01DE-35","DATA DE EMISSAO: 31/12/2026","VALOR TOTAL DA NOTA: 10,00"]);
+    using(var input=File.OpenRead(In("alfa.pdf")))
+    {
+        var parsed=PdfKeyReader.TryCreateInvoice(PdfKeyReader.ReadData(input));
+        Check(parsed?.IssuerTaxId=="12ABC34501DE35"&&parsed.Total==10m,"PDF com CNPJ alfanumérico");
+    }
+    var volumeRoot=Path.Combine(root,"volume");
+    var volume=new Workspace(volumeRoot);
+    for(var n=1;n<=100;n++)
+    {
+        var number=2000+n;
+        var v=Xml(Key("2605",number),"2026-05-01",number);
+        if(n==1)v=v.Replace("Empresa Sintética","=1+1");
+        File.WriteAllText(Path.Combine(volumeRoot,"BRUTO",n+".xml"),v);
+    }
+    var volumeResult=volume.Process();
+    Check(volumeResult.Imported==100&&volumeResult.Pending==0&&volume.Summary().Total==15090m,"lote de 100 XMLs");
+    using(var book=new XLWorkbook(Path.Combine(volumeRoot,"NF","2026","Notas_Fiscais_2026.xlsx")))
+    {
+        var may=book.Worksheet("Maio");
+        Check(may.Cell(2,5).GetString()=="=1+1"&&!may.Cell(2,5).HasFormula,"texto externo não vira fórmula");
+        Check(may.Cell(102,18).FormulaA1=="SUBTOTAL(109,R2:R101)","subtotal de lote");
+    }
     Console.WriteLine($"{checks} verificações de integração aprovadas.");
     return 0;
 }
