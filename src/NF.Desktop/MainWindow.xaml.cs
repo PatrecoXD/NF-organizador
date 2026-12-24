@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closing += (_, e) => { if(busy){e.Cancel=true;Status.Text="Aguarde a conclusão da operação antes de fechar.";} };
         try { workspace=new Workspace(AppContext.BaseDirectory); }
         catch(Exception ex) { Status.Text="Escolha uma pasta gravável em Configurações: "+ex.Message; }
         Nav.SelectedIndex=workspace is null?7:0;
@@ -108,6 +109,18 @@ public partial class MainWindow : Window
             busy=false; RunButton.IsEnabled=FolderButton.IsEnabled=RefreshButton.IsEnabled=ChooseButton.IsEnabled=Nav.IsEnabled=true;
             Nav.SelectedIndex=1;ShowPage();
         }
+    }
+
+    internal void SmokeTest()
+    {
+        if(workspace is null)throw new InvalidOperationException("Pasta de teste indisponível.");
+        for(var i=0;i<Nav.Items.Count;i++)
+        {
+            Nav.SelectedIndex=i; ShowPage();
+            if(string.IsNullOrWhiteSpace(PageTitle.Text)||Status.Text=="Consulta pendente.")
+                throw new InvalidOperationException("Falha ao abrir uma tela: "+i);
+        }
+        if(!Details.Text.Contains("COMO FUNCIONA"))throw new InvalidOperationException("Manual indisponível.");
     }
 
     private const string Help="""
