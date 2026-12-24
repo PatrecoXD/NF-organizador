@@ -1,0 +1,24 @@
+# Build
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+TestResults/
+artifacts/
+
+# Dados locais: jamais publicar notas fiscais reais
+**/BRUTO/
+**/NF/
+**/DUPLICADOS/
+**/PENDENCIAS/
+**/SISTEMA/
+*.pdf
+*.xlsx
+*.xml
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+.env
