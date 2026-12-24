@@ -21,7 +21,7 @@ try
     }
     var result=workspace.Process();
     foreach(var message in result.Messages) Console.WriteLine(message);
-    Console.WriteLine($"Importadas: {result.Imported} | PDFs: {result.Linked} | Duplicadas: {result.Duplicates} | Pendências: {result.Pending}");
+    Console.WriteLine($"Novas notas: {result.Imported} | PDFs vinculados: {result.Linked} | XMLs complementares: {result.XmlComplements} | Duplicadas: {result.Duplicates} | Pendências: {result.Pending}");
     return result.Pending==0?0:1;
 }
 catch(Exception ex) { Console.Error.WriteLine(ex.Message); return 2; }
