@@ -19,8 +19,12 @@ public static class PdfKeyReader
     public static PdfData ReadData(Stream source)
     {
         using var buffer=new MemoryStream();
-        source.CopyTo(buffer);
-        if(buffer.Length>100L*1024*1024) throw new InvalidDataException("PDF acima de 100 MB.");
+        var chunk=new byte[81920]; int read;
+        while((read=source.Read(chunk,0,chunk.Length))>0)
+        {
+            if(buffer.Length+read>100L*1024*1024) throw new InvalidDataException("PDF acima de 100 MB.");
+            buffer.Write(chunk,0,read);
+        }
         using var pdf=PdfDocument.Open(buffer.ToArray());
         if(pdf.NumberOfPages>100) throw new InvalidDataException("PDF com mais de 100 páginas; revisão necessária.");
         var keys=new HashSet<string>(StringComparer.Ordinal);
@@ -32,9 +36,9 @@ public static class PdfKeyReader
             size+=text.Length;
             if(size>2_000_000) throw new InvalidDataException("Texto PDF acima do limite.");
             pages.Add(text);
-            foreach(Match match in Regex.Matches(text,@"(?<![0-9])(?:[0-9]{44}|[0-9]{4}(?:[ \t\r\n]+[0-9]{4}){10})(?![0-9])",RegexOptions.CultureInvariant,Timeout))
+            foreach(Match match in Regex.Matches(text,@"(?<![A-Z0-9])(?:[A-Z0-9]{44}|[A-Z0-9]{4}(?:[ \t\r\n]+[A-Z0-9]{4}){10})(?![A-Z0-9])",RegexOptions.CultureInvariant,Timeout))
             {
-                var key=new string(match.Value.Where(c=>c is >= '0' and <= '9').ToArray());
+                var key=new string(match.Value.Where(c=>c is >= '0' and <= '9' or >= 'A' and <= 'Z').ToArray());
                 if(InvoiceIdentity.IsValidAccessKey(key)) keys.Add(key);
             }
         }
@@ -52,17 +56,17 @@ public static class PdfKeyReader
         if(!InvoiceIdentity.IsValidAccessKey(data.AccessKey))return null;
         var key=data.AccessKey;
         var issuer=Field(data.Text,@"(?:RAZ[ÃA]O\s+SOCIAL\s+DO\s+EMITENTE|NOME\s+DO\s+EMITENTE|EMITENTE)",@"[^\r\n]{2,150}");
-        var tax=Field(data.Text,@"CNPJ\s+DO\s+EMITENTE",@"[0-9./-]{14,18}");
+        var tax=Field(data.Text,@"CNPJ\s+DO\s+EMITENTE",@"[A-Z0-9./-]{14,18}");
         var cpf=Field(data.Text,@"CPF\s+DO\s+EMITENTE",@"[0-9.-]{11,14}");
         var emission=Field(data.Text,@"DATA\s+(?:DA|DE)\s+EMISS[ÃA]O",@"[0-9]{2}/[0-9]{2}/[0-9]{4}");
         var total=Field(data.Text,@"VALOR\s+TOTAL\s+DA\s+NOTA",@"(?:R\$\s*)?(?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+),[0-9]{2}");
         if(issuer is null||emission is null||total is null||(tax is null)==(cpf is null))return null;
-        var id=new string((tax??cpf!).Where(c=>c is >= '0' and <= '9').ToArray());
-        if(id.Length!=(tax is null?11:14)||id.PadLeft(14,'0')!=key.Substring(6,14))return null;
+        var id=new string((tax??cpf!).ToUpperInvariant().Where(c=>c is >= '0' and <= '9' or >= 'A' and <= 'Z').ToArray());
+        if(!(tax is null?InvoiceIdentity.IsCpfFormat(id):InvoiceIdentity.IsCnpjFormat(id))||id.PadLeft(14,'0')!=key.Substring(6,14))return null;
         if(!DateOnly.TryParseExact(emission,"dd/MM/yyyy",CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)
             ||date.ToString("yyMM",CultureInfo.InvariantCulture)!=key.Substring(2,4))return null;
         var raw=total.Replace("R$","",StringComparison.OrdinalIgnoreCase).Trim().Replace(".","").Replace(',','.');
-        if(!decimal.TryParse(raw,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var amount)||amount<0)return null;
+        if(!decimal.TryParse(raw,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var amount)||amount<0||amount>9_999_999_999_999.99m)return null;
         var series=key.Substring(22,3).TrimStart('0'); var number=key.Substring(25,9).TrimStart('0');
         return new FiscalInvoice(key,date,key.Substring(20,2),series.Length==0?"0":series,number.Length==0?"0":number,
             issuer,id,null,null,Array.Empty<string>(),amount,null,null,null,null,null,null,null,null);
