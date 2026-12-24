@@ -50,11 +50,18 @@ internal sealed class Catalog : IDisposable
     {
         using var tx = db.BeginTransaction();
         if(ext==".xml")
-            Execute("INSERT INTO invoices VALUES($key,$year,$json,$path,NULL,$date)",tx,
-                ("$key",invoice.AccessKey),("$year",invoice.IssueDate.Year),("$json",JsonSerializer.Serialize(invoice)),
-                ("$path",path),("$date",DateTimeOffset.UtcNow.ToString("O")));
+            Execute("""
+                INSERT INTO invoices VALUES($key,$year,$json,$path,NULL,$date)
+                ON CONFLICT(key) DO UPDATE SET json=excluded.json, xml=excluded.xml
+                WHERE invoices.xml=''
+                """,tx,("$key",invoice.AccessKey),("$year",invoice.IssueDate.Year),
+                ("$json",JsonSerializer.Serialize(invoice)),("$path",path),("$date",DateTimeOffset.UtcNow.ToString("O")));
         else
-            Execute("UPDATE invoices SET pdf=$path WHERE key=$key AND pdf IS NULL",tx,("$path",path),("$key",invoice.AccessKey));
+            Execute("""
+                INSERT INTO invoices VALUES($key,$year,$json,'',$path,$date)
+                ON CONFLICT(key) DO UPDATE SET pdf=excluded.pdf WHERE invoices.pdf IS NULL
+                """,tx,("$key",invoice.AccessKey),("$year",invoice.IssueDate.Year),
+                ("$json",JsonSerializer.Serialize(invoice)),("$path",path),("$date",DateTimeOffset.UtcNow.ToString("O")));
         Execute("INSERT INTO documents VALUES($hash,$key,$path,$original)",tx,("$hash",hash),
             ("$key",invoice.AccessKey),("$path",path),("$original",original));
         Execute("INSERT OR IGNORE INTO dirty VALUES($year)",tx,("$year",invoice.IssueDate.Year));
@@ -70,6 +77,7 @@ internal sealed class Catalog : IDisposable
         using var cmd=Command("SELECT year FROM dirty ORDER BY year",null); using var r=cmd.ExecuteReader();
         var years=new List<int>(); while(r.Read()) years.Add(r.GetInt32(0)); return years;
     }
+    public void MarkDirty(int year)=>Execute("INSERT OR IGNORE INTO dirty VALUES($year)",null,("$year",year));
     public void Clean(int year)=>Execute("DELETE FROM dirty WHERE year=$year",null,("$year",year));
     public void Dispose()=>db.Dispose();
 }
