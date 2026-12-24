@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         {
             0=>"Acompanhe o catálogo e as novas entradas.",
             1=>"O processamento é incremental e acontece inteiramente neste computador.",
-            2=>"Notas catalogadas. Clique duas vezes para abrir o XML.",
+            2=>"Notas catalogadas. Clique duas vezes para abrir o documento disponível.",
             3=>"Uma planilha por ano. Clique duas vezes para abrir.",
             4=>"Cópias idênticas preservadas, sem contabilização adicional.",
             5=>"Documentos que precisam de conferência. Serão tentados novamente ao processar.",
@@ -58,7 +58,7 @@ public partial class MainWindow : Window
                     Incoming.Text=s.Incoming.ToString(Br); Pending.Text=s.Pending.ToString(Br); Overview.Visibility=Visibility.Visible; break;
                 case 1: ShowText(lastReport);break;
                 case 2: ShowFiles(workspace.Documents().OrderByDescending(x=>x.Invoice.IssueDate).Select(x=>new FileItem(
-                    $"{x.Invoice.IssueDate:dd/MM/yyyy}  |  NF {x.Invoice.Number}  |  {x.Invoice.IssuerName}  |  {x.Invoice.Total.ToString("C2",Br)}",Path.Combine(workspace.Root,x.XmlPath)))); break;
+                    $"{x.Invoice.IssueDate:dd/MM/yyyy}  |  NF {x.Invoice.Number}  |  {x.Invoice.IssuerName}  |  {x.Invoice.Total.ToString("C2",Br)}",Path.Combine(workspace.Root,x.XmlPath.Length>0?x.XmlPath:x.PdfPath??throw new InvalidDataException("Documento ausente."))))); break;
                 case 3: ShowFiles(Directory.EnumerateFiles(Path.Combine(workspace.Root,"NF"),"Notas_Fiscais_*.xlsx",SearchOption.AllDirectories).Select(p=>new FileItem(Path.GetFileName(p),p))); break;
                 case 4: ShowFolder("DUPLICADOS");break;
                 case 5: ShowFolder("PENDENCIAS");break;
@@ -100,7 +100,7 @@ public partial class MainWindow : Window
         try
         {
             var report=await Task.Run(current.Process);
-            lastReport=$"Importadas: {report.Imported} | PDFs vinculados: {report.Linked} | Duplicadas: {report.Duplicates} | Pendências: {report.Pending}\n\n"+string.Join(Environment.NewLine,report.Messages);
+            lastReport=$"Novas notas: {report.Imported} | PDFs vinculados: {report.Linked} | XMLs complementares: {report.XmlComplements} | Duplicadas: {report.Duplicates} | Pendências: {report.Pending}\n\n"+string.Join(Environment.NewLine,report.Messages);
         }
         catch(Exception ex){lastReport="Processamento interrompido. Os arquivos devem ser conferidos antes de tentar novamente.\n"+ex.Message;}
         finally
@@ -120,10 +120,10 @@ public partial class MainWindow : Window
     5. Arquivos incompletos ou conflitantes ficam em PENDENCIAS. O sistema tenta novamente nas próximas execuções.
     
     XML E PDF
-    XML de NF-e/NFC-e 4.00 fornece os dados principais. Um PDF legível com chave válida pode ser vinculado ao XML correspondente. PDFs sem XML, digitalizados ou ambíguos ficam em pendências. Não há OCR nesta versão.
+    XML de NF-e/NFC-e 4.00 é a fonte prioritária. PDF legível com chave única pode complementar o XML. Sem XML, somente DANFE textual com campos explicitamente rotulados e coerentes é catalogado como parcial; os campos ausentes ficam vazios. O XML posterior substitui os dados parciais sem duplicar a nota. Outros layouts, digitalizações e ambiguidades ficam em pendências. Não há OCR nesta versão.
 
     PLANILHAS
-    Abra a área Planilhas para consultar os arquivos. Feche o Excel antes de processar. O sistema preserva Categoria e Observações por chave; outros campos são reconstruídos a partir do catálogo. Backups das versões anteriores ficam em SISTEMA/backups.
+    Abra a área Planilhas para consultar os arquivos. Feche o Excel antes de processar. O sistema preserva Categoria e Observações por chave; outros campos são reconstruídos a partir do catálogo. Backups das versões anteriores ficam em SISTEMA/backups. Se um Excel estiver ausente, será recriado ao processar. Não edite outras colunas.
 
     SEGURANÇA
     A validação é local e não confirma autorização atual na SEFAZ. Não exclua o banco SISTEMA/catalog.db. Faça backups da pasta inteira, não apenas do Excel. Nenhum documento é enviado à internet.
