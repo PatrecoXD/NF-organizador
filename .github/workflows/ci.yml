@@ -1,20 +1,18 @@
-name: Validação do núcleo
+name: Validação e distribuição experimental
 on:
   push:
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  core:
+  validate:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,3 +20,35 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build tests/NF.Core.Tests/NF.Core.Tests.csproj -c Release
       - run: dotnet run --project tests/NF.Core.Tests -c Release --no-build
+      - run: dotnet build tests/NF.Integration.Tests/NF.Integration.Tests.csproj -c Release
+      - run: dotnet run --project tests/NF.Integration.Tests -c Release --no-build
+      - run: dotnet build src/NF.CLI/NF.CLI.csproj -c Release
+      - if: runner.os == 'Windows'
+        run: dotnet build src/NF.Desktop/NF.Desktop.csproj -c Release
+  package:
+    needs: validate
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/NF.Desktop/NF.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/desktop
+      - run: dotnet publish src/NF.CLI/NF.CLI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/cli
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifacts/package -Force | Out-Null
+          Copy-Item artifacts/desktop/Organizador.exe artifacts/package/
+          Copy-Item artifacts/cli/NF-CLI.exe artifacts/package/
+          Copy-Item README.md artifacts/package/
+          $root = Join-Path $env:RUNNER_TEMP ('nf-smoke-' + [guid]::NewGuid())
+          & artifacts/package/NF-CLI.exe status $root
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no executável autocontido' }
+          Remove-Item $root -Recurse -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NF-organizador-win-x64-experimental
+          path: artifacts/package/
+          if-no-files-found: error
+          retention-days: 30
