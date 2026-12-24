@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup>
+<ItemGroup>
+<ProjectReference Include="../NF.Core/NF.Core.csproj" />
+<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+<PackageReference Include="ClosedXML" Version="0.105.1" />
+<PackageReference Include="PdfPig" Version="0.1.11" />
+</ItemGroup>
+</Project>
