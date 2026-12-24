@@ -34,6 +34,9 @@ internal static class WorkbookExporter
                 }
             }
         }
+        var catalogKeys=entries.Select(e=>e.Invoice.AccessKey).ToHashSet(StringComparer.Ordinal);
+        if(manual.Keys.Any(key=>!catalogKeys.Contains(key)))
+            throw new InvalidDataException("Planilha contém chaves ausentes do catálogo; nenhuma substituição realizada.");
         try
         {
             using(var book=new XLWorkbook())
@@ -60,9 +63,9 @@ internal static class WorkbookExporter
                         decimal?[] values=[i.ProductsTotal,i.Discount,i.Icms,i.Ipi,i.Pis,i.Cofins,i.EstimatedTax,i.Total];
                         for(var c=0;c<values.Length;c++) if(values[c] is decimal value) sheet.Cell(row,11+c).Value=(double)value;
                         sheet.Cell(row,19).Value=i.AccessKey;
-                        Link(sheet.Cell(row,20),root,folder,e.XmlPath,"XML");
+                        if(e.XmlPath.Length>0) Link(sheet.Cell(row,20),root,folder,e.XmlPath,"XML");
                         if(e.PdfPath is not null) Link(sheet.Cell(row,21),root,folder,e.PdfPath,"PDF");
-                        sheet.Cell(row,22).Value=e.Imported; sheet.Cell(row,23).Value=i.DocumentStatus is null?"Sem protocolo":"Protocolo "+i.DocumentStatus;
+                        sheet.Cell(row,22).Value=e.Imported; sheet.Cell(row,23).Value=e.XmlPath.Length==0?"PDF parcial (sem XML)":i.DocumentStatus is null?"Sem protocolo":"Protocolo "+i.DocumentStatus;
                         sheet.Cell(row,24).Value=m.Notes??""; row++;
                     }
                     sheet.Range(1,1,Math.Max(1,row-1),Headers.Length).SetAutoFilter();
