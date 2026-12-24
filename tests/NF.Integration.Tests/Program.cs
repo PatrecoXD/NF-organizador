@@ -25,7 +25,7 @@ string Xml(string key,string date,int number,string total="150.90")=>$$"""
 <det><prod><xProd>Item sintético</xProd></prod></det><total><ICMSTot><vNF>{{total}}</vNF></ICMSTot></total>
 </infNFe></NFe>
 """;
-void Pdf(string path,string key)
+void Pdf(string path,string key,string[]? extra=null)
 {
     using var memory=new MemoryStream();
     void Write(string s)=>memory.Write(Encoding.ASCII.GetBytes(s));
@@ -36,7 +36,7 @@ void Pdf(string path,string key)
     Obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
     Obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>");
     Obj(4,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-    var content="BT /F1 12 Tf 30 750 Td (DANFE CHAVE DE ACESSO) Tj 0 -20 Td ("+key+") Tj ET\n";
+    var content="BT /F1 12 Tf 30 750 Td (DANFE CHAVE DE ACESSO) Tj 0 -20 Td ("+key+") Tj"+string.Concat((extra??Array.Empty<string>()).Select(line=>" 0 -20 Td ("+line+") Tj"))+" ET\n";
     Obj(5,$"<< /Length {Encoding.ASCII.GetByteCount(content)} >>\nstream\n{content}endstream");
     var start=memory.Position;Write("xref\n0 6\n0000000000 65535 f \n");
     foreach(var offset in offsets.Skip(1))Write(offset.ToString("D10",CultureInfo.InvariantCulture)+" 00000 n \n");
@@ -96,7 +96,49 @@ try
         using var book=new XLWorkbook(bookPath);
         Check(book.Worksheet("Março").Cell(2,19).GetString()==k4,"Excel recuperado");
     }
-    Check(new Workspace(root).Summary().Notes==(OperatingSystem.IsWindows()?4:3),"catálogo persistente");
+    var initialCount=OperatingSystem.IsWindows()?4:3;
+    Check(new Workspace(root).Summary().Notes==initialCount,"catálogo persistente");
+    var k5=Key("2604",1238);
+    string[] fields=["EMITENTE: Empresa Sintetica","CNPJ DO EMITENTE: 00.000.000/0000-00","DATA DE EMISSAO: 01/04/2026","VALOR TOTAL DA NOTA: 1.250,50"];
+    Pdf(In("somente.pdf"),k5,fields);
+    using(var input=File.OpenRead(In("somente.pdf")))
+    {
+        var data=PdfKeyReader.ReadData(input);
+        Check(PdfKeyReader.TryCreateInvoice(data)?.Total==1250.50m,"PDF independente rotulado");
+        Check(PdfKeyReader.TryCreateInvoice(data with{Text=data.Text+"\nVALOR TOTAL DA NOTA: 9,99"}) is null,"PDF ambíguo rejeitado");
+    }
+    var partial=work.Process();
+    Check(partial.Imported==1&&work.Summary().Notes==initialCount+1,"PDF parcial catalogado");
+    var partialEntry=work.Documents().Single(x=>x.Invoice.AccessKey==k5);
+    Check(partialEntry.XmlPath.Length==0&&partialEntry.PdfPath is not null,"PDF sem XML explícito");
+    using(var book=new XLWorkbook(bookPath))
+    {
+        var apr=book.Worksheet("Abril");
+        Check(apr.Cell(2,23).GetString()=="PDF parcial (sem XML)"&&apr.Cell(2,18).GetDouble()==1250.50,"Excel parcial identificado");
+    }
+    File.WriteAllText(In("complemento.xml"),Xml(k5,"2026-04-01",1238,"1251.50"));
+    var enriched=work.Process();
+    Check(enriched.XmlComplements==1&&enriched.Imported==0&&work.Summary().Notes==initialCount+1,"XML posterior sem duplicidade");
+    var enrichedEntry=work.Documents().Single(x=>x.Invoice.AccessKey==k5);
+    Check(enrichedEntry.XmlPath.Length>0&&enrichedEntry.PdfPath is not null&&enrichedEntry.Invoice.Total==1251.50m,"XML prioritário");
+    using(var book=new XLWorkbook(bookPath))
+    {
+        var apr=book.Worksheet("Abril");
+        Check(apr.Cell(2,20).HasHyperlink&&apr.Cell(2,21).HasHyperlink&&apr.Cell(2,18).GetDouble()==1251.50,"Excel atualizado com XML");
+    }
+    File.Delete(older);work.Process();
+    Check(File.Exists(older),"Excel ausente recriado");
+    var staged=Path.Combine(root,"SISTEMA","confirmacao","recovery.xml");
+    File.Copy(Path.Combine(root,e.XmlPath),staged);
+    var recoveredStage=work.Process();
+    Check(!File.Exists(staged)&&recoveredStage.Duplicates==0&&work.Summary().Notes==initialCount+1,"confirmação recuperada");
+    File.WriteAllText(In("conflito.xml"),Xml(k1,"2026-12-31",1234,"999.99"));
+    var conflict=work.Process();
+    Check(conflict.Imported==0&&conflict.Messages.Any(m=>m.Contains("XML diferente"))&&work.Documents().Single(x=>x.Invoice.AccessKey==k1).Invoice.Total==150.90m,"conflito não sobrescreve");
+    var db=Path.Combine(root,"SISTEMA","catalog.db");
+    File.Move(db,db+".backup");
+    try { try {work.Summary();Check(false,"banco ausente detectado");}catch(IOException){Check(true,"banco ausente detectado");} }
+    finally { File.Move(db+".backup",db); }
     Console.WriteLine($"{checks} verificações de integração aprovadas.");
     return 0;
 }
