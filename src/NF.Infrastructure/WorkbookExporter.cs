@@ -85,8 +85,8 @@ internal static class WorkbookExporter
             using(var check=new XLWorkbook(temp)) if(check.Worksheets.Count!=12) throw new InvalidDataException("XLSX incompleto.");
             if(existed)
             {
-                using var file=new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
-                if(DocumentFingerprint.Sha256(file)!=before) throw new IOException("Planilha alterada durante a exportação.");
+                using(var file=new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read))
+                    if(DocumentFingerprint.Sha256(file)!=before) throw new IOException("Planilha alterada durante a exportação.");
                 var backups=Path.Combine(root,"SISTEMA","backups"); Directory.CreateDirectory(backups);
                 File.Replace(temp,target,Path.Combine(backups,$"{year}-{Guid.NewGuid():N}.xlsx"));
             }
