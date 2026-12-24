@@ -85,5 +85,17 @@ Reject("<notafiscal/>", "XML: modelo não suportado");
 Reject("<NFe", "XML: truncado");
 Reject("<!DOCTYPE NFe [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>" + xml, "XML: DTD proibido");
 
+
+Check(DocumentNaming.FileName(invoice, ".XML") == "2026-12-31_EMITENTE_SINTETICO_NF-1234_150,90.xml", "nome XML");
+Check(DocumentNaming.FileName(invoice, ".pdf") == "2026-12-31_EMITENTE_SINTETICO_NF-1234_150,90.pdf", "nome PDF complementar");
+Check(DocumentNaming.BaseName(invoice with { IssuerName = "../Ação: / CON?" }) == "2026-12-31_ACAO_CON_NF-1234_150,90", "nome seguro");
+Check(DocumentNaming.BaseName(invoice with { IssuerName = "////" }).Contains("_EMITENTE_"), "nome de fallback");
+Check(DocumentNaming.BaseName(invoice with { IssuerName = new string('A', 200) }).Length < 120, "nome limitado");
+try { DocumentNaming.FileName(invoice, "../x"); Check(false, "extensão inválida"); }
+catch (ArgumentException) { Check(true, "extensão inválida"); }
+using var hashStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("abc"));
+Check(DocumentFingerprint.Sha256(hashStream) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 conhecido");
+using var otherStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("abd"));
+Check(DocumentFingerprint.Sha256(otherStream) != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 de conteúdo diferente");
 Console.WriteLine($"{checks - failures}/{checks} verificações aprovadas.");
 return failures == 0 ? 0 : 1;
