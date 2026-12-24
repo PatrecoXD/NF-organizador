@@ -69,6 +69,13 @@ internal static class WorkbookExporter
                         sheet.Cell(row,24).Value=m.Notes??""; row++;
                     }
                     sheet.Range(1,1,Math.Max(1,row-1),Headers.Length).SetAutoFilter();
+                    if(row<=1048576)
+                    {
+                        sheet.Cell(row,17).Value="Total visível";
+                        if(row==2)sheet.Cell(row,18).Value=0;
+                        else sheet.Cell(row,18).FormulaA1=$"SUBTOTAL(109,R2:R{row-1})";
+                        sheet.Range(row,17,row,18).Style.Font.Bold=true;
+                    }
                     sheet.Columns(11,18).Style.NumberFormat.Format="#,##0.00";
                     sheet.Columns(1,24).Width=18; sheet.Column(5).Width=32; sheet.Column(7).Width=32;
                     sheet.Column(9).Width=52; sheet.Column(19).Width=48; sheet.Column(24).Width=38;
@@ -78,8 +85,8 @@ internal static class WorkbookExporter
             using(var check=new XLWorkbook(temp)) if(check.Worksheets.Count!=12) throw new InvalidDataException("XLSX incompleto.");
             if(existed)
             {
-                using(var file=new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read))
-                    if(DocumentFingerprint.Sha256(file)!=before) throw new IOException("Planilha alterada durante a exportação.");
+                using var file=new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+                if(DocumentFingerprint.Sha256(file)!=before) throw new IOException("Planilha alterada durante a exportação.");
                 var backups=Path.Combine(root,"SISTEMA","backups"); Directory.CreateDirectory(backups);
                 File.Replace(temp,target,Path.Combine(backups,$"{year}-{Guid.NewGuid():N}.xlsx"));
             }
