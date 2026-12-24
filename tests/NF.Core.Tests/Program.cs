@@ -97,5 +97,12 @@ using var hashStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("abc"
 Check(DocumentFingerprint.Sha256(hashStream) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 conhecido");
 using var otherStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("abd"));
 Check(DocumentFingerprint.Sha256(otherStream) != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 de conteúdo diferente");
+
+const string alphaKey="29261212ABC34501DE35550010000012341123456788";
+Check(InvoiceIdentity.IsValidAccessKey(alphaKey),"chave com CNPJ alfanumérico");
+Check(!InvoiceIdentity.IsValidAccessKey(alphaKey[..43]+"9"),"DV alfanumérico incorreto");
+var alphaXml=xml.Replace(key,alphaKey).Replace("00000000000000","12ABC34501DE35");
+Check(ReadXml(alphaXml).IssuerTaxId=="12ABC34501DE35","XML com CNPJ alfanumérico");
+Reject(xml.Replace("150.90","99999999999999.99"),"XML acima da precisão suportada");
 Console.WriteLine($"{checks - failures}/{checks} verificações aprovadas.");
 return failures == 0 ? 0 : 1;
