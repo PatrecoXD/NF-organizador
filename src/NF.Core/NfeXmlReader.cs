@@ -45,7 +45,7 @@ public static class NfeXmlReader
             if (model != key.Substring(20, 2) ||
                 !MatchesDigits(series, key.Substring(22, 3)) ||
                 !MatchesDigits(number, key.Substring(25, 9)) ||
-                !MatchesDigits(issuerId, key.Substring(6, 14)) ||
+                issuerId.PadLeft(14, '0') != key.Substring(6, 14) ||
                 date.ToString("yyMM", Invariant) != key.Substring(2, 4) ||
                 RequiredText(ide, "cUF") != key[..2])
                 throw Invalid("Dados de identificação divergem da chave.");
@@ -93,8 +93,7 @@ public static class NfeXmlReader
         var cpf = OptionalText(element, "CPF");
         if (cnpj is not null && cpf is not null) throw Invalid("CPF e CNPJ simultâneos.");
         var value = cnpj ?? cpf;
-        if (value is not null && (value.Length != (cnpj is null ? 11 : 14) ||
-            value.Any(c => c is < '0' or > '9')))
+        if (value is not null && !(cnpj is null ? InvoiceIdentity.IsCpfFormat(value) : InvoiceIdentity.IsCnpjFormat(value)))
             throw Invalid("CPF/CNPJ com formato inválido.");
         return value;
     }
@@ -104,7 +103,7 @@ public static class NfeXmlReader
         var raw = OptionalText(parent, name);
         if (raw is null) return null;
         if (!decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, Invariant, out var amount) ||
-            amount < 0 || decimal.Round(amount, 2) != amount)
+            amount < 0 || amount > 9_999_999_999_999.99m || decimal.Round(amount, 2) != amount)
             throw Invalid("Valor monetário inválido: " + name);
         return amount;
     }
