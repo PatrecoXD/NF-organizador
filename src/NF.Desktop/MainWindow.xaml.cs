@@ -141,7 +141,7 @@ public partial class MainWindow : Window
     SEGURANÇA
     A validação é local e não confirma autorização atual na SEFAZ. Não exclua o banco SISTEMA/catalog.db. Faça backups da pasta inteira, não apenas do Excel. Nenhum documento é enviado à internet.
 
-    VERSÃO EXPERIMENTAL
-    Utilize cópias de documentos sintéticos ou de teste até a validação operacional completa.
+    LANÇAMENTO INICIAL
+    Comece com cópias dos documentos e mantenha backups completos. A homologação manual em Windows limpo e com layouts fiscais representativos ainda está pendente. Consulte as notas de versão antes de atualizar.
     """;
 }
