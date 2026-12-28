@@ -68,7 +68,8 @@ jobs:
 
   release:
     needs: package
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish ')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish ')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
     runs-on: ubuntu-latest
     permissions:
       contents: write
