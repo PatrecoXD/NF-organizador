@@ -2,11 +2,11 @@
 
 Organizador local de notas fiscais para Windows, com catálogo SQLite, organização por ano e mês, Excel anual e interface Corporate Dark. Sem conta, API ou internet para processamento. Não exige Microsoft Excel instalado para gerar XLSX.
 
-> **Versão experimental (pré-1.0).** Use apenas cópias de teste até a homologação operacional. A compilação e os testes automatizados não substituem a conferência em um Windows limpo e com amostras representativas dos seus documentos.
+> **Versão 1.0.0 — lançamento inicial.** A distribuição depende da aprovação dos testes automatizados. A homologação manual em Windows limpo e com documentos representativos ainda está pendente; comece com cópias e mantenha backups.
 
 ## Começar
 
-1. Acesse [Actions](https://github.com/PatrecoXD/NF-organizador/actions) e abra a execução concluída com sucesso da validação e distribuição experimental. Na área Artifacts, baixe o pacote Windows x64. Os artefatos têm retenção limitada.
+1. Acesse [Releases](https://github.com/PatrecoXD/NF-organizador/releases) e baixe o ZIP Windows x64 da versão publicada.
 2. Extraia todo o ZIP para uma pasta local gravável. Não execute de dentro do ZIP nem de Program Files.
 3. Abra `Organizador.exe`. As pastas de trabalho são criadas junto ao executável. Em Configurações, é possível escolher outra pasta para a sessão atual.
 4. Coloque XML e PDF diretamente na pasta BRUTO, mesmo que sejam de meses e anos diferentes.
@@ -95,6 +95,10 @@ Consulte [protocolo de validação](docs/VALIDACAO.md) e [GitHub Actions](https:
 - [x] Interface Windows, modo headless, manual integrado.
 - [ ] Ampliar cobertura com amostras anonimizadas de layouts reais.
 - [ ] Homologação em Windows limpo, testes operacionais e de carga.
-- [ ] Release estável 1.0.
+- [ ] Homologação operacional ampliada após o lançamento inicial.
 
-Não há garantia absoluta de ausência de bugs. A aprovação da CI é requisito mínimo, não declaração automática de versão estável.
+## Atualizações
+
+Consulte o [histórico de versões](CHANGELOG.md). Não há atualização automática. Feche o aplicativo e o Excel, faça backup da pasta inteira e substitua apenas os arquivos de distribuição, preservando BRUTO, NF, DUPLICADOS, PENDENCIAS e SISTEMA. Leia as notas de cada versão antes de atualizar.
+
+Não há garantia absoluta de ausência de bugs. O lançamento inicial não equivale a homologação fiscal ou operacional completa.
