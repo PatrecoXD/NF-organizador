@@ -4,7 +4,7 @@
 <Border Background="{StaticResource Dark}" Padding="18">
 <DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="0,4,0,24"><TextBlock Text="NF-organizador" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="Gestão documental local" FontSize="12" Foreground="#A6B5C7" Margin="0,4,0,0"/></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Text="Offline • versão experimental" FontSize="12" Foreground="#A6B5C7"/>
+<TextBlock DockPanel.Dock="Bottom" Text="Offline • v1.0.0" FontSize="12" Foreground="#A6B5C7"/>
 <ListBox x:Name="Nav" SelectionChanged="Navigate">
 <ListBoxItem Content="Visão geral"/><ListBoxItem Content="Processamento"/><ListBoxItem Content="Documentos"/><ListBoxItem Content="Planilhas"/><ListBoxItem Content="Duplicidades"/><ListBoxItem Content="Pendências"/><ListBoxItem Content="Histórico"/><ListBoxItem Content="Configurações"/><ListBoxItem Content="Como funciona"/>
 </ListBox>
