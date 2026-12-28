@@ -1,8 +1,13 @@
-name: Validação e distribuição experimental
+name: Validação e distribuição Windows
 on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publicar a versão definida em Directory.Build.props
+        type: boolean
+        default: false
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -45,6 +50,7 @@ jobs:
           Copy-Item artifacts/desktop/Organizador.exe artifacts/package/
           Copy-Item artifacts/cli/NF-CLI.exe artifacts/package/
           Copy-Item README.md artifacts/package/
+          Copy-Item CHANGELOG.md artifacts/package/
           $root = Join-Path $env:RUNNER_TEMP ('nf-smoke-' + [guid]::NewGuid())
           & artifacts/package/NF-CLI.exe status $root
           if ($LASTEXITCODE -ne 0) { throw 'Falha no executável autocontido' }
@@ -55,7 +61,39 @@ jobs:
           Remove-Item $root -Recurse -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: NF-organizador-win-x64-experimental
+          name: NF-organizador-win-x64
           path: artifacts/package/
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: publish ')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NF-organizador-win-x64
+          path: package
+      - name: Publicar ZIP e checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*<Version>\([0-9][0-9.]*\)<\/Version>.*/\1/p' Directory.Build.props)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A versão $tag já existe; nenhuma substituição será feita."
+            exit 1
+          fi
+          zipfile="NF-organizador-$version-win-x64.zip"
+          (cd package && zip -q -r "../$zipfile" .)
+          sha256sum "$zipfile" > "$zipfile.sha256"
+          awk '/^## [0-9]/{if(found)exit;found=1}found' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          gh release create "$tag" "$zipfile" "$zipfile.sha256" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --title "NF-organizador $version" --notes-file release-notes.md
